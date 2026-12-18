@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "0 15 * * *"   # 매일 00:00 KST
   workflow_dispatch:        # Actions 탭에서 수동 실행 가능
+  push:
+    paths: [".github/workflows/backup.yml"]   # 이 파일이 바뀌면 1회 실행
 
 permissions:
   contents: write
