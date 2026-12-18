@@ -21,7 +21,7 @@ jobs:
           SUPABASE_KEY: sb_publishable_cgdNv6IZ8Ups_gRyu1jEKQ_-jCXw4QE
         run: |
           mkdir -p backup
-          curl -sf "$SUPABASE_URL/rest/v1/messages?select=*&order=created_at.asc" \
+          curl -sf "$SUPABASE_URL/rest/v1/messages?select=id,nickname,score,badge,content,confession,is_host,created_at&order=created_at.asc" \
             -H "apikey: $SUPABASE_KEY" -H "Accept: text/csv" -o backup/messages.csv
           echo "rows: $(($(wc -l < backup/messages.csv) - 1))"
       - name: Commit if changed

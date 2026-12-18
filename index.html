@@ -210,6 +210,7 @@
     <label>자진 납세 한마디 (몇 번 틀렸는지 고백하기)</label>
     <input id="conf" maxlength="60" placeholder="예) 2번 틀림… 호크아이 미안" style="max-width:100%">
     <label class="chk"><input type="checkbox" id="isHost"> 🎂 나 생일자임 (체크하면 전광판에 올라가요)</label>
+    <div id="hostPwBox" style="display:none"><label>🔒 생일자 비밀번호</label><input id="hostPw" type="password" inputmode="numeric" maxlength="20" placeholder="생일자만 아는 비밀번호" style="max-width:100%"></div>
     <button class="btn" id="sendBtn">붙이기 ▶</button>
   </div>
 </div>
@@ -363,12 +364,13 @@ $('enterBtn').onclick = () => {
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('open'));
 document.querySelectorAll('.modal').forEach(m => m.onclick = e => { if (e.target === m) m.classList.remove('open'); });
 $('openForm').onclick = () => { $('formModal').classList.add('open'); $('msg').focus(); };
+$('isHost').onchange = () => { $('hostPwBox').style.display = $('isHost').checked ? 'block' : 'none'; if ($('isHost').checked) $('hostPw').focus(); };
 
 /* ===== 저장/불러오기 ===== */
 const LS_KEY = 'yesung_bday_messages';
 async function fetchAll() {
   if (sb) {
-    const { data, error } = await sb.from('messages').select('*').order('created_at', { ascending: false });
+    const { data, error } = await sb.from('messages').select('id,nickname,score,badge,content,confession,is_host,created_at').order('created_at', { ascending: false });
     if (error) { console.error(error); return null; }
     return data;
   }
@@ -431,12 +433,21 @@ $('sendBtn').onclick = async () => {
   if (!content) { $('msg').focus(); return; }
   $('sendBtn').disabled = true;
   try {
-    await insert({ nickname: nick, score, badge: BADGES[score].name, content,
-      confession: $('conf').value.trim() || null, is_host: $('isHost').checked });
-    $('msg').value = ''; $('conf').value = ''; $('isHost').checked = false;
+    const isHost = $('isHost').checked, pw = $('hostPw').value.trim();
+    if (isHost && !pw) { $('hostPw').focus(); $('sendBtn').disabled = false; return; }
+    const row = { nickname: nick, score, badge: BADGES[score].name, content,
+      confession: $('conf').value.trim() || null, is_host: isHost };
+    if (isHost) row.host_code = pw;  // 비밀번호 검증은 DB(RLS 정책)에서만 함
+    await insert(row);
+    $('msg').value = ''; $('conf').value = ''; $('isHost').checked = false; $('hostPw').value = ''; $('hostPwBox').style.display = 'none';
     $('formModal').classList.remove('open');
     sfx.fanfare(); confetti(30); await load();
-  } catch (e) { alert('저장에 실패했어요. 잠시 후 다시 시도해 주세요.'); console.error(e); }
+  } catch (e) {
+    console.error(e);
+    if ($('isHost').checked && (e.code === '42501' || /row-level security/i.test(e.message || ''))) {
+      alert('🔒 생일자 비밀번호가 틀렸어요!'); $('hostPw').value = ''; $('hostPw').focus();
+    } else alert('저장에 실패했어요. 잠시 후 다시 시도해 주세요.');
+  }
   $('sendBtn').disabled = false;
 };
 </script>
